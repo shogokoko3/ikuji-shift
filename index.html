@@ -613,7 +613,8 @@ function sums(){
 }
 
 /* editing */
-function put(k,v){state.days[k]=v;save(k)}
+// bases[k]：この端末で書きかえ始める前の値。保存先では「base と違うマスだけ」を反映するので、古い画面から送っても他の人の入力を消さない
+function put(k,v){if(!(k in bases))bases[k]=get(k);state.days[k]=v;save(k)}
 function setSlot(d,s,m){
   if(mode==="e"&&daily){for(let i=0;i<7;i++)setOne(i,s,m);return}
   setOne(d,s,m);
@@ -711,8 +712,10 @@ function saved(k){
 const unsaved=()=>Object.keys(pend).length||pendM||pendE||sending;
 addEventListener("beforeunload",e=>{if(API&&unsaved()){e.preventDefault();e.returnValue=""}});
 addEventListener("online",()=>{if(API&&unsaved())queue()});
-const dirty={};let pend={},pendM=null,pendE=null,timer=0,sending=false,ver=-1,loaded=false;
-function save(k){local();dirty[k]=1;pend[k]=get(k);queue()}
+const dirty={};let bases={},pend={},pendM=null,pendE=null,timer=0,sending=false,ver=-1,loaded=false;
+function save(k){local();dirty[k]=1;pend[k]=get(k);keepPend();queue()}
+// 保存がまだの分はこの端末に控えておき、閉じて開き直しても送り直す
+function keepPend(){try{const n=Object.keys(pend).length;if(n)localStorage.setItem("ikuji-pend",JSON.stringify({pend,bases}));else localStorage.removeItem("ikuji-pend")}catch(e){}}
 function putRemote(path,val){if(path==="members")pendM=val;else if(path==="etypes")pendE=val;queue()}
 function queue(){clearTimeout(timer);timer=setTimeout(send,600);if(API)saved("ing")}
 function take(j){
@@ -726,13 +729,13 @@ function take(j){
 async function send(){
   if(!API){for(const k in pend)dirty[k]=0;pend={};pendM=null;pendE=null;return}
   if(sending){queue();return}
-  const body={days:pend};if(pendM)body.members=pendM;if(pendE)body.etypes=pendE;
+  const body={days:pend,base:{}};for(const k in pend)if(k in bases)body.base[k]=bases[k];if(pendM)body.members=pendM;if(pendE)body.etypes=pendE;
   pend={};const sentM=pendM,sentE=pendE;pendM=null;pendE=null;sending=true;status("保存中…");
   try{
     const r=await fetch(API,{method:"POST",body:JSON.stringify(body)});
     const j=await r.json();if(!j.ok)throw 0;
-    for(const k in body.days)if(!(k in pend))dirty[k]=0;
-    take(j);status("保存しました・家族と共有中");if(!Object.keys(pend).length&&!pendM&&!pendE)saved("ok");
+    for(const k in body.days){if(k in pend)bases[k]=body.days[k];else{dirty[k]=0;delete bases[k]}}
+    keepPend();take(j);status("保存しました・家族と共有中");if(!Object.keys(pend).length&&!pendM&&!pendE)saved("ok");
   }catch(e){
     for(const k in body.days)if(!(k in pend))pend[k]=body.days[k];
     if(sentM&&!pendM)pendM=sentM;
@@ -750,6 +753,11 @@ async function poll(){
 }
 function connect(){
   if(!API){status("保存先が未設定です（この端末だけに保存）",true);return}
+  try{const q=JSON.parse(localStorage.getItem("ikuji-pend")||"null");
+    if(q&&q.pend&&typeof q.pend==="object"){for(const k in q.pend)if(valid(q.pend[k])){pend[k]=q.pend[k];dirty[k]=1;state.days[k]=q.pend[k];if(q.bases&&valid(q.bases[k]))bases[k]=q.bases[k]}}}catch(e){}
+  if(Object.keys(pend).length){paintAll();sums();queue()}
+  // スリープから戻ったら、まず最新を読み込む
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
   status("読み込み中…");poll();
   setInterval(()=>{if(document.visibilityState==="visible")poll()},5000);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")poll()});
