@@ -11,7 +11,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#fffaf4,#1c1820);--ink:light-dark(#2b2228,#f3ece6);--sub:light-dark(#7a6c72,#b4a8ae);
 --card:light-dark(#ffffff,#26212b);--line:light-dark(#c9bcc0,#5a4f5c);--soft:light-dark(#e9dfe1,#3a333d);
---band:light-dark(#ffe3d6,#3a2630);--acc:#e5486f;--blue:#3f86e0}
+--band:light-dark(#ffe3d6,#3a2630);--hr:light-dark(#9a868d,#8a7a8c);--h6:light-dark(#2b2228,#e8dfe6);--acc:#e5486f;--blue:#3f86e0}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip}
 header{background:var(--band);padding:20px 16px 16px}
@@ -37,7 +37,7 @@ main{padding:16px}
 .hd.today{background:var(--acc);color:#fff}.hd.today small{color:#fff}
 .hd.sat{color:var(--blue)}.hd.sun{color:var(--acc)}.hd.today.sat,.hd.today.sun{color:#fff}
 .tm{font-size:13px;color:var(--sub);text-align:right;padding:0 6px;line-height:22px;height:22px;font-weight:700}
-.tm.b{border-bottom:1px solid var(--line)}.tm.b.s6{border-bottom:2px solid var(--sub)}
+.tm.b{border-bottom:1.5px solid var(--hr)}.tm.b.s6{border-bottom:3px solid var(--h6)}
 .c{height:22px;border:0;border-left:1px solid var(--line);padding:0 3px 0 4px;background:transparent;font-size:12px;font-weight:700;color:#fff;text-align:left;white-space:nowrap;overflow:hidden;display:flex;align-items:center;gap:3px;width:100%;line-height:22px}
 .c .nm{flex:1;overflow:hidden;text-overflow:ellipsis}
 .c .ev{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:16px;padding:0 5px;border-radius:8px;border:1px solid #fff;font-weight:800}
@@ -59,8 +59,8 @@ main{padding:16px}
 #rpm{font-size:14px;color:var(--acc);font-weight:700;min-height:1.4em;margin:6px 0 0}
 #rp hr{border:0;border-top:1px solid var(--soft);margin:16px 0 4px}
 .c.a{border-bottom:1px dashed var(--line)}
-.c.b{border-bottom:1px solid var(--line)}
-.c.b.s6{border-bottom:2px solid var(--sub)}
+.c.b{border-bottom:1.5px solid var(--hr)}
+.c.b.s6{border-bottom:3px solid var(--h6)}
 .c:hover{box-shadow:inset 0 0 0 2px var(--ink)}
 .c.now{box-shadow:inset 0 0 0 2px var(--acc)}
 .c.td{background-color:light-dark(#fff3ee,#2e2630)}
