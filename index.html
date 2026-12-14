@@ -435,7 +435,7 @@ $("cgo").addEventListener("click",()=>{
 
 /* grid */
 /* 1日の始まり（OFF=何マス目から表示するか。12なら6時始まり） */
-let OFF=0;try{OFF=Math.max(0,Math.min(46,(+localStorage.getItem("ikuji-daystart")||0)*2))}catch(e){}
+let OFF=12;try{const v=localStorage.getItem("ikuji-daystart");if(v!==null)OFF=Math.max(0,Math.min(46,(+v||0)*2))}catch(e){}
 const dayAt=d=>addD(start,d);
 function paintAll(){for(let d=0;d<(OFF?8:7);d++)paintDay(d)}
 // 表の列cと行rから、実際の日（週の何日目）とマスを出す
