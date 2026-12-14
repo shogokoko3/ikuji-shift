@@ -138,6 +138,12 @@ main{padding:16px}
 .empty{color:var(--sub);font-size:14px}
 #st{font-size:13px;color:var(--sub);margin-left:auto}
 #st.bad{color:var(--acc);font-weight:700}
+.sv{position:fixed;top:12px;right:12px;z-index:70;padding:7px 14px;border-radius:999px;font-size:14px;font-weight:700;background:var(--card);color:var(--sub);border:1.5px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.12);opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .25s;pointer-events:none}
+.sv.on{opacity:1;transform:none}
+.sv.ok,.svm.ok{color:light-dark(#15803d,#86efac)}.sv.ok{border-color:light-dark(#86efac,#15803d)}
+.sv.bad,.svm.bad{color:var(--acc)}.sv.bad{border-color:var(--acc)}
+.svm{display:none;font-size:12px;font-weight:700;white-space:nowrap;color:var(--sub)}
+@media (max-width:700px){.sv{display:none}.svm{display:inline}}
 /* member editor */
 #me,#rp{display:none;position:fixed;z-index:20;top:12px;right:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #me.on,#rp.on{display:block}
@@ -189,6 +195,7 @@ body.ro #g .c:hover{box-shadow:none}
 </head>
 <body>
 <header><div class="wrap">
+<div class="sv" id="sv" role="status" aria-live="polite"></div>
 <div class="ttl"><h1>育児シフト表</h1><span id="st">読み込み中…</span></div>
 <details class="help"><summary>使い方</summary><p class="note">「担当」では人を選んでマスを塗ります。「予定」では授乳や沐浴などを選んで、その時刻のマスを押します。同じものをもう一度押すと消えます（パソコンはドラッグでまとめて入れられます）。授乳と沐浴など、予定は同じ時刻に重ねて入れられます。</p></details>
 <div class="tb">
@@ -258,7 +265,7 @@ body.ro #g .c:hover{box-shadow:none}
 <main><div class="wrap">
 <div class="nowbar" id="nowb" aria-live="polite"></div>
 <div class="gw">
-<div class="stk"><div class="tabs" id="tabs" role="group" aria-label="表示する日"></div><div class="edr"><span class="nowmini" id="nowm"></span><button class="edt" id="edt" aria-pressed="false">✏️ 書きかえる</button></div><div class="pal" id="mem2" role="group" aria-label="担当者"></div></div>
+<div class="stk"><div class="tabs" id="tabs" role="group" aria-label="表示する日"></div><div class="edr"><span class="nowmini" id="nowm"></span><span class="svm" id="svm" aria-hidden="true"></span><button class="edt" id="edt" aria-pressed="false">✏️ 書きかえる</button></div><div class="pal" id="mem2" role="group" aria-label="担当者"></div></div>
 <style id="ds"></style>
 <p class="glg" id="glg"></p>
 <div class="grid" id="g"></div>
@@ -691,10 +698,23 @@ $("today").addEventListener("click",()=>go(monday(new Date())));
 
 /* saving (Google Apps Script web app) */
 const status=(t,bad)=>{$("st").textContent=t;$("st").classList.toggle("bad",!!bad)};
+// 保存できたかを画面の端に出す（k: ing=保存中 ok=保存済み bad=失敗）
+let svT=0;
+function saved(k){
+  const sv=$("sv"),m=$("svm"),n=new Date(),hm=n.getHours()+":"+String(n.getMinutes()).padStart(2,"0");
+  const t={ing:["保存中…","保存中…"],ok:[`✓ 保存しました（${hm}）`,"✓ 保存済み"],bad:["⚠ まだ保存できていません。この端末には残っています。自動でやり直します","⚠ 未保存"]}[k];
+  sv.textContent=t[0];m.textContent=t[1];
+  for(const e of [sv,m]){e.classList.toggle("ok",k==="ok");e.classList.toggle("bad",k==="bad")}
+  sv.classList.add("on");clearTimeout(svT);
+  if(k==="ok")svT=setTimeout(()=>{sv.classList.remove("on")},3000);
+}
+const unsaved=()=>Object.keys(pend).length||pendM||pendE||sending;
+addEventListener("beforeunload",e=>{if(API&&unsaved()){e.preventDefault();e.returnValue=""}});
+addEventListener("online",()=>{if(API&&unsaved())queue()});
 const dirty={};let pend={},pendM=null,pendE=null,timer=0,sending=false,ver=-1,loaded=false;
 function save(k){local();dirty[k]=1;pend[k]=get(k);queue()}
 function putRemote(path,val){if(path==="members")pendM=val;else if(path==="etypes")pendE=val;queue()}
-function queue(){clearTimeout(timer);timer=setTimeout(send,600)}
+function queue(){clearTimeout(timer);timer=setTimeout(send,600);if(API)saved("ing")}
 function take(j){
   if(!j||typeof j!=="object")return;
   if(typeof j.v==="number")ver=j.v;
@@ -712,12 +732,12 @@ async function send(){
     const r=await fetch(API,{method:"POST",body:JSON.stringify(body)});
     const j=await r.json();if(!j.ok)throw 0;
     for(const k in body.days)if(!(k in pend))dirty[k]=0;
-    take(j);status("保存しました・家族と共有中");
+    take(j);status("保存しました・家族と共有中");if(!Object.keys(pend).length&&!pendM&&!pendE)saved("ok");
   }catch(e){
     for(const k in body.days)if(!(k in pend))pend[k]=body.days[k];
     if(sentM&&!pendM)pendM=sentM;
     if(sentE&&!pendE)pendE=sentE;
-    status("保存できませんでした。少し待って自動でやり直します",true);setTimeout(queue,5000);
+    status("保存できませんでした。少し待って自動でやり直します",true);saved("bad");setTimeout(()=>{queue();saved("bad")},5000);
   }
   sending=false;
 }
