@@ -1,9 +1,9 @@
 // 育児シフト表の保存先（Google Apps Script のウェブアプリ）
 // デプロイ：種類「ウェブアプリ」、次のユーザーとして実行「自分」、アクセスできるユーザー「全員」
-// 日ごとの担当は "2026-12-14"、予定は "e:2026-12-14" のキーで、それぞれ48文字（30分×48）
+// 日ごとの担当は "2026-12-14"（48文字）、予定は種類ごとに "e1:2026-12-14"（48文字、1=あり）。"e:日付" は古い形式
 const P = PropertiesService.getScriptProperties();
 const ID = /^[0-9a-z]{48}$/;
-const DAY = /^(e:)?\d{4}-\d{2}-\d{2}$/;
+const DAY = /^(e[0-9a-z]?:)?\d{4}-\d{2}-\d{2}$/;
 function readAll_() {
 const all = P.getProperties();
 const days = {};
