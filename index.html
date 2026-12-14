@@ -49,7 +49,15 @@ main{padding:16px}
 .daily input{width:22px;height:22px;accent-color:var(--acc)}
 .evsum{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
 .evsum span{background:var(--card);border:1px solid var(--soft);border-radius:999px;padding:4px 12px;font-weight:700}
-#me h3{font-size:16px;margin:14px 0 6px}
+#me h3,#rp h3{font-size:16px;margin:14px 0 6px}
+#rp h3:first-of-type{margin-top:4px}
+.fm{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:8px 10px;align-items:center;font-size:15px}
+.fm select,.fm input{font-size:16px;min-height:44px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.fm .ck{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-weight:700}
+.fm .ck input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+.go{min-height:44px;padding:6px 16px;border-radius:10px;border:0;background:var(--acc);color:#fff;font-weight:800;font-size:16px;margin-top:10px}
+#rpm{font-size:14px;color:var(--acc);font-weight:700;min-height:1.4em;margin:6px 0 0}
+#rp hr{border:0;border-top:1px solid var(--soft);margin:16px 0 4px}
 .c.a{border-bottom:1px dashed var(--line)}
 .c.b{border-bottom:1px solid var(--line)}
 .c.b.s6{border-bottom:2px solid var(--sub)}
@@ -67,12 +75,12 @@ main{padding:16px}
 #st{font-size:13px;color:var(--sub);margin-left:auto}
 #st.bad{color:var(--acc);font-weight:700}
 /* member editor */
-#me{display:none;position:fixed;z-index:20;top:12px;right:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
-#me.on{display:block}
-#me .hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-#me h2{font-size:18px;margin:0}
-#me .x{min-height:44px;min-width:44px;border:0;background:transparent;font-size:22px;border-radius:10px}
-@media(max-width:700px){#me{top:auto;bottom:0;right:0;left:0;width:auto;max-height:55vh;border-radius:16px 16px 0 0;border-width:2px 0 0}}
+#me,#rp{display:none;position:fixed;z-index:20;top:12px;right:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#me.on,#rp.on{display:block}
+#me .hdr,#rp .hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#me h2,#rp h2{font-size:18px;margin:0}
+#me .x,#rp .x{min-height:44px;min-width:44px;border:0;background:transparent;font-size:22px;border-radius:10px}
+@media(max-width:700px){#me,#rp{top:auto;bottom:0;right:0;left:0;width:auto;max-height:55vh;border-radius:16px 16px 0 0;border-width:2px 0 0}}
 .mr{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .mr input[type=text]{flex:1;font-size:16px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .mr input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--bg);flex:none}
@@ -119,6 +127,7 @@ main{padding:16px}
 <button class="tool" id="undo" disabled>元に戻す</button>
 <button class="tool" id="copy">前の週をコピー</button>
 <button class="tool" id="clr">この週を空にする</button>
+<button class="tool" id="rpo" style="border-color:var(--acc);font-weight:700">予定をまとめて入れる</button>
 <button class="tool" id="edm">メンバー・予定の編集</button>
 <span id="st">読み込み中…</span>
 </div>
@@ -130,6 +139,30 @@ main{padding:16px}
 <h3>予定の種類</h3>
 <div id="el" data-l="e"></div>
 <div class="bar" style="margin-top:4px"><button class="tool add" data-l="e">＋ 予定の種類を追加</button><button class="tool" id="mclose">閉じる</button></div>
+</div>
+<div id="rp">
+<div class="hdr"><h2>予定をまとめて入れる</h2><button class="x" id="rpx" aria-label="閉じる">×</button></div>
+<h3>くり返しで入れる</h3>
+<div class="fm">
+<label for="rt">予定</label><select id="rt"></select>
+<label for="rd">開始日</label><input type="date" id="rd">
+<label for="rs">開始時刻</label><select id="rs"></select>
+<label for="ri">くり返し</label><select id="ri"></select>
+<label for="rl">1回の長さ</label><select id="rl"><option value="1">30分</option><option value="2">1時間</option><option value="3">1時間30分</option><option value="4">2時間</option></select>
+<label for="rn">期間</label><select id="rn"></select>
+<label class="ck"><input type="checkbox" id="rr" checked>期間内のこの予定を、いったん消してから入れる</label>
+</div>
+<button class="go" id="rgo">この内容で入れる</button>
+<hr>
+<h3>ある日の予定をほかの日にコピー</h3>
+<div class="fm">
+<label for="cd">コピー元</label><input type="date" id="cd">
+<label for="cn">コピー先</label><select id="cn"></select>
+<label class="ck"><input type="checkbox" id="ce" checked>予定（授乳・沐浴など）</label>
+<label class="ck"><input type="checkbox" id="cs">担当（だれが見るか）</label>
+</div>
+<button class="go" id="cgo">コピーする</button>
+<p id="rpm" role="status"></p>
 </div>
 </div></header>
 <main><div class="wrap">
@@ -199,7 +232,7 @@ function renderEditor(){
   for(const t of ["m","e"])$(LS[t].box).innerHTML=list(t).map(m=>`<div class="mr" data-id="${m.id}"><input type="color" value="${okColor(m.c)}" aria-label="色"><input type="text" value="${esc(m.n||"")}" maxlength="12" aria-label="名前"><button class="tool del">削除</button></div>`).join("")||`<p class="empty">まだありません</p>`;
 }
 function saveList(t,l){state[LS[t].k]=l;local();renderMembers();for(let d=0;d<7;d++)paintDay(d);sums();putRemote(LS[t].k,l)}
-$("edm").addEventListener("click",()=>{if($("me").classList.contains("on")){closeMe();return}renderEditor();$("me").classList.add("on");$("edm").setAttribute("aria-expanded","true")});
+$("edm").addEventListener("click",()=>{if($("me").classList.contains("on")){closeMe();return}$("rp").classList.remove("on");renderEditor();$("me").classList.add("on");$("edm").setAttribute("aria-expanded","true")});
 const closeMe=()=>{$("me").classList.remove("on");$("edm").setAttribute("aria-expanded","false")};
 $("mclose").addEventListener("click",closeMe);$("mx").addEventListener("click",closeMe);
 addEventListener("keydown",e=>{if(e.key==="Escape")closeMe()});
@@ -227,6 +260,54 @@ document.querySelectorAll("#me .add").forEach(btn=>btn.addEventListener("click",
   l.push({id,n:LS[t].nm,c});saveList(t,l);renderEditor();
   const inp=$(LS[t].box).lastElementChild.querySelector("input[type=text]");inp.focus();inp.select();
 }));
+
+/* bulk schedule */
+{
+  const sl=[...Array(N)].map((_,i)=>`<option value="${i}">${tLabel(i)}</option>`).join("");
+  $("rs").innerHTML=sl;$("rs").value="12";
+  $("ri").innerHTML=`<option value="48">1日1回（毎日同じ時刻）</option><option value="0">1回だけ</option>`+[1,1.5,2,2.5,3,3.5,4,5,6,8,12].map(h=>`<option value="${h*2}">${String(h).replace(".5","時間30分").replace(/^(\d+)$/,"$1時間")}おき</option>`).join("");
+  $("ri").value="6";
+  $("rn").innerHTML=[1,2,3,4,5,6,7,10,14,21,28].map(n=>`<option value="${n}">${n===1?"開始日の1日だけ":n+"日間"}</option>`).join("");$("rn").value="7";
+  $("cn").innerHTML=[1,2,3,4,5,6,7,13,14].map(n=>`<option value="${n}">${n===1?"次の日":"次の日から"+n+"日間"}</option>`).join("");$("cn").value="1";
+}
+const parseD=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);return m?new Date(+m[1],m[2]-1,+m[3]):null};
+const md=d=>`${d.getMonth()+1}月${d.getDate()}日`;
+function openRp(){
+  $("rt").innerHTML=list("e").map(e=>`<option value="${e.id}">${esc(e.n)}</option>`).join("");
+  if(mode==="e"&&eOf(brushE))$("rt").value=brushE;
+  const t=key(new Date()),inWeek=days.some(d=>key(d)===t),d0=inWeek?t:key(days[0]);
+  if(!$("rd").value)$("rd").value=d0;if(!$("cd").value)$("cd").value=d0;
+  $("rpm").textContent=list("e").length?"":"先に「メンバー・予定の編集」で予定の種類を作ってください";
+  closeMe();$("rp").classList.add("on");
+}
+const closeRp=()=>$("rp").classList.remove("on");
+$("rpo").addEventListener("click",()=>$("rp").classList.contains("on")?closeRp():openRp());
+$("rpx").addEventListener("click",closeRp);
+addEventListener("keydown",e=>{if(e.key==="Escape")closeRp()});
+function refresh(){for(let d=0;d<7;d++)paintDay(d);sums()}
+$("rgo").addEventListener("click",()=>{
+  const id=$("rt").value,e=eOf(id),d0=parseD($("rd").value);
+  if(!e||!d0){$("rpm").textContent="予定と開始日を選んでください";return}
+  const s0=+$("rs").value,step=+$("ri").value,len=+$("rl").value,nd=+$("rn").value,total=nd*N;
+  const arr=[...Array(nd)].map((_,i)=>{const k="e:"+key(addD(d0,i));let v=get(k);if($("rr").checked)v=v.split(id).join("0");return v.split("")});
+  let n=0;
+  for(let a=s0;a<total;a+=step||total){
+    for(let j=0;j<len&&a+j<total;j++)arr[Math.floor((a+j)/N)][(a+j)%N]=id;
+    n++;
+  }
+  begin();
+  arr.forEach((v,i)=>{const k="e:"+key(addD(d0,i)),nv=v.join("");if(get(k)!==nv){cur[k]=get(k);put(k,nv)}});
+  end();refresh();
+  $("rpm").textContent=`${e.n}を${n}回入れました（${md(d0)}から${nd}日間）。まちがえたら「元に戻す」で戻せます`;
+});
+$("cgo").addEventListener("click",()=>{
+  const d0=parseD($("cd").value),nd=+$("cn").value,pres=[...($("ce").checked?["e:"]:[]),...($("cs").checked?[""]:[])];
+  if(!d0||!pres.length){$("rpm").textContent="コピー元の日と、コピーするものを選んでください";return}
+  begin();
+  for(let i=1;i<=nd;i++)for(const pre of pres){const k=pre+key(addD(d0,i)),v=get(pre+key(d0));if(get(k)!==v){cur[k]=get(k);put(k,v)}}
+  end();refresh();
+  $("rpm").textContent=`${md(d0)}の${pres.map(p=>p?"予定":"担当").join("と")}を、${md(addD(d0,1))}から${nd}日分にコピーしました`;
+});
 
 /* grid */
 function build(){
