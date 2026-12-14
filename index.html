@@ -41,6 +41,9 @@ button{cursor:pointer}
 .more summary{list-style:none;display:inline-flex;align-items:center}.more summary::-webkit-details-marker{display:none}
 .more .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:15;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:grid;gap:6px;min-width:12em;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .more .menu .tool{text-align:left;width:100%}
+.dsl{display:flex;align-items:center;justify-content:space-between;gap:8px}.dsl select{font-size:16px;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.tm small{font-size:10px;color:var(--acc);margin-right:1px}
+.hd.cn{font-size:11px;color:var(--sub);font-weight:700;padding:4px 1px}
 #clr.sure{background:var(--acc);border-color:var(--acc);color:#fff}
 .nowbar{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:8px 14px;margin:0 0 12px;font-size:16px}
 .nowbar:empty{display:none}
@@ -203,6 +206,7 @@ body.ro #g .c:hover{box-shadow:none}
 <details class="more"><summary class="tool">その他 ▾</summary><div class="menu">
 <button class="tool" id="edm">メンバー・予定の編集</button>
 <button class="tool" id="clr">この週を空にする</button>
+<label class="tool dsl">1日の始まり <select id="dst"></select></label>
 </div></details>
 </div>
 </div>
@@ -334,7 +338,7 @@ for(const g of ["mem","mem2"]){
 function renderEditor(){
   for(const t of ["m","e"])$(LS[t].box).innerHTML=list(t).map(m=>`<div class="mr" data-id="${m.id}"><input type="color" value="${okColor(m.c)}" aria-label="色"><input type="text" value="${esc(m.n||"")}" maxlength="12" aria-label="名前"><button class="tool del">削除</button></div>`).join("")||`<p class="empty">まだありません</p>`;
 }
-function saveList(t,l){state[LS[t].k]=l;local();renderMembers();for(let d=0;d<7;d++)paintDay(d);sums();putRemote(LS[t].k,l)}
+function saveList(t,l){state[LS[t].k]=l;local();renderMembers();paintAll();sums();putRemote(LS[t].k,l)}
 $("edm").addEventListener("click",()=>{document.querySelector(".more").open=false;if($("me").classList.contains("on")){closeMe();return}$("rp").classList.remove("on");renderEditor();$("me").classList.add("on");$("edm").setAttribute("aria-expanded","true")});
 const closeMe=()=>{$("me").classList.remove("on");$("edm").setAttribute("aria-expanded","false")};
 $("mclose").addEventListener("click",closeMe);$("mx").addEventListener("click",closeMe);
@@ -395,7 +399,7 @@ const closeRp=()=>$("rp").classList.remove("on");
 $("rpo").addEventListener("click",()=>$("rp").classList.contains("on")?closeRp():openRp());
 $("rpx").addEventListener("click",closeRp);
 addEventListener("keydown",e=>{if(e.key==="Escape")closeRp()});
-function refresh(){for(let d=0;d<7;d++)paintDay(d);sums()}
+function refresh(){paintAll();sums()}
 $("rgo").addEventListener("click",()=>{
   const id=$("rt").value,e=eOf(id),d0=parseD($("rd").value);
   if(!e||!d0){$("rpm").textContent="予定と開始日を選んでください";return}
@@ -430,17 +434,24 @@ $("cgo").addEventListener("click",()=>{
 });
 
 /* grid */
+/* 1日の始まり（OFF=何マス目から表示するか。12なら6時始まり） */
+let OFF=0;try{OFF=Math.max(0,Math.min(46,(+localStorage.getItem("ikuji-daystart")||0)*2))}catch(e){}
+const dayAt=d=>addD(start,d);
+function paintAll(){for(let d=0;d<(OFF?8:7);d++)paintDay(d)}
+// 表の列cと行rから、実際の日（週の何日目）とマスを出す
+const rc=(c,r)=>[c+Math.floor((OFF+r)/N),(OFF+r)%N];
 function build(){
   days=[...Array(7)].map((_,i)=>addD(start,i));
   const tk=key(new Date());
-  let h=`<div class="hd" style="border-left:0"></div>`+days.map((d,i)=>`<div class="hd${key(d)===tk?" today":""}${i===5?" sat":i===6?" sun":""}">${DN[i]}<small>${d.getMonth()+1}/${d.getDate()}</small></div>`).join("");
-  for(let s=0;s<N;s++){
-    h+=`<div class="tm${s%2?" b":""}${s%12===11?" s6":""}">${s%2?"":Math.floor(s/2)+":00"}</div>`;
-    for(let d=0;d<7;d++)h+=`<button class="c ${s%2?"b":"a"}${s%12===11?" s6":""}${key(days[d])===tk?" td":""}" data-d="${d}" data-s="${s}" data-m="0"></button>`;
+  let h=`<div class="hd${OFF?" cn":""}" style="border-left:0">${OFF?`${OFF/2}時<br>始まり`:""}</div>`+days.map((d,i)=>`<div class="hd${key(d)===tk?" today":""}${i===5?" sat":i===6?" sun":""}">${DN[i]}<small>${d.getMonth()+1}/${d.getDate()}</small></div>`).join("");
+  for(let r=0;r<N;r++){
+    const s=(OFF+r)%N,sh=OFF+r>=N;
+    h+=`<div class="tm${s%2?" b":""}${s%12===11?" s6":""}">${s%2?"":(sh?"<small>翌</small>":"")+Math.floor(s/2)+":00"}</div>`;
+    for(let c=0;c<7;c++)h+=`<button class="c ${s%2?"b":"a"}${s%12===11?" s6":""}${key(days[c])===tk?" td":""}" data-c="${c}" data-r="${r}" data-d="${c+(sh?1:0)}" data-s="${s}" data-m="0"></button>`;
   }
   $("g").innerHTML=h;
   $("wk").textContent=matchMedia("(max-width:700px)").matches?`${days[0].getMonth()+1}/${days[0].getDate()} 〜 ${days[6].getMonth()+1}/${days[6].getDate()}`:`${days[0].getMonth()+1}月${days[0].getDate()}日〜${days[6].getMonth()+1}月${days[6].getDate()}日`;
-  for(let d=0;d<7;d++)paintDay(d);
+  paintAll();
   if(sel!=="w")sel=String(Math.max(0,days.findIndex(x=>key(x)===tk)));
   tabs();markNow();sums();setTimeout(scrollNow,50);
 }
@@ -453,25 +464,27 @@ function tabs(){
 function view(){
   const one=mq.matches&&sel!=="w";
   $("g").classList.toggle("one",one);
-  $("ds").textContent=one?`#g.one .c:not([data-d="${sel}"]){display:none}`:"";
+  $("ds").textContent=one?`#g.one .c:not([data-c="${sel}"]){display:none}`:"";
 }
 mq.addEventListener("change",view);
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(!b)return;sel=b.dataset.t;for(const c of $("tabs").children)c.setAttribute("aria-pressed",c===b);view()});
 const cell=(d,s)=>$("g").querySelector(`.c[data-d="${d}"][data-s="${s}"]`);
 function paintDay(d){
-  if(!days[d])return;
-  const dk=key(days[d]),v=get(dk),es=list("e").map(e=>[e,get(ek(e.id,dk))]).filter(x=>x[1]!==EMPTY);
+  if(d<0||d>7)return;
+  const dk=key(dayAt(d)),pk=key(dayAt(d-1)),v=get(dk),pv=get(pk),es=list("e").map(e=>[e,get(ek(e.id,dk)),get(ek(e.id,pk))]).filter(x=>x[1]!==EMPTY);
+  // 表の列の先頭（OFFの行）では名前を出す。0時の行は前の日の最後のマスと比べる
+  const prev=(str,ps,s)=>s===OFF?null:s===0?ps[N-1]:str[s-1];
   for(let s=0;s<N;s++){
-    const c=cell(d,s),id=mOf(v[s])?v[s]:"0",first=id!=="0"&&(s===0||v[s-1]!==id),on=es.filter(x=>x[1][s]==="1");
+    const c=cell(d,s);if(!c)continue;const id=mOf(v[s])?v[s]:"0",first=id!=="0"&&prev(v,pv,s)!==id,on=es.filter(x=>x[1][s]==="1");
     c.dataset.m=id;c.dataset.e=on.map(x=>x[0].id).join("");
-    c.innerHTML=`<span class="nm">${first?esc(mOf(id).n):""}</span>`+on.map(([e,str])=>{const f=s===0||str[s-1]!=="1";return `<span class="ev" style="background:${okColor(e.c)};color:${txtOn(e.c)}${f?"":";opacity:.55"}">${f?esc(e.n):esc(e.n)+"の続き"}</span>`}).join("");
-    c.setAttribute("aria-label",`${DN[d]} ${tLabel(s)} ${id!=="0"?mOf(id).n:"空き"}${on.length?" 予定："+on.map(x=>x[0].n).join("・"):""}`);
+    c.innerHTML=`<span class="nm">${first?esc(mOf(id).n):""}</span>`+on.map(([e,str,ps])=>{const f=prev(str,ps,s)!=="1";return `<span class="ev" style="background:${okColor(e.c)};color:${txtOn(e.c)}${f?"":";opacity:.55"}">${f?esc(e.n):esc(e.n)+"の続き"}</span>`}).join("");
+    c.setAttribute("aria-label",`${DN[d%7]} ${tLabel(s)} ${id!=="0"?mOf(id).n:"空き"}${on.length?" 予定："+on.map(x=>x[0].n).join("・"):""}`);
   }
 }
 function markNow(){
   for(const c of $("g").querySelectorAll(".now"))c.classList.remove("now");
-  const n=new Date(),d=days.findIndex(x=>key(x)===key(n)),s0=n.getHours()*2+(n.getMinutes()>=30?1:0);
-  if(d>=0)cell(d,s0).classList.add("now");
+  const n=new Date(),d=Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(start.getFullYear(),start.getMonth(),start.getDate()))/864e5),s0=n.getHours()*2+(n.getMinutes()>=30?1:0);
+  if(d>=0&&d<=7){const c=cell(d,s0);if(c)c.classList.add("now")}
   // いまの担当と、次の予定
   const at=i=>{const dd=addD(new Date(n.getFullYear(),n.getMonth(),n.getDate()),Math.floor(i/N));return [key(dd),i%N]};
   const [k0]=at(s0),m=mOf(get(k0)[s0]);
@@ -508,7 +521,7 @@ function sleepSum(){
   const es=list("e"),aw=es.filter(e=>slpCfg.awake.includes(e.id));
   // 1週間を1本の時間軸にする。D=担当などで休めない、E=起きる予定だけで休めない、T=休める
   const T=[],D=[],E=[];
-  days.forEach(d=>{const dk=key(d),v=get(dk),ev=aw.map(e=>[e,get(ek(e.id,dk))]);
+  [...Array(8)].map((_,i)=>dayAt(i)).forEach(d=>{const dk=key(d),v=get(dk),ev=aw.map(e=>[e,get(ek(e.id,dk))]);
     for(let s=0;s<N;s++){const du=v[s]===who||(!slpCfg.free&&!mOf(v[s])),eo=ev.filter(x=>x[1][s]==="1").map(x=>x[0]);D.push(du);E.push(eo);T.push(!du&&!eo.length)}});
   const L=T.length,run=new Array(L+1).fill(0),back=new Array(L).fill(0);
   for(let i=L-1;i>=0;i--)run[i]=T[i]?run[i+1]+1:0;
@@ -518,20 +531,20 @@ function sleepSum(){
   const rows=days.map((d,di)=>{
     // この日に入っているまとまり（前の日から続くもの・次の日へ続くものも含む）のうち一番長いもの
     let tot=0,lg=0,la=-1;const segs=[];
-    for(let s=0;s<N;s++){const i=di*N+s;if(!T[i])continue;tot++;
+    for(let s=0;s<N;s++){const i=di*N+OFF+s;if(!T[i])continue;tot++;
       if(s===0||!T[i-1]){const a=i-back[i]+1;segs.push(rng(a,run[a]));if(run[a]>lg){lg=run[a];la=a}}}
     wk+=tot;best=Math.max(best,lg);
     // 起きる予定（授乳など）をだれかに任せたら、どこまで続けて休めるか
     if(lg<6){let bst=null;
-      for(let s=0;s<N;s++){const i=di*N+s;if(D[i]||!E[i].length||(i>0&&!D[i-1]&&E[i-1].length))continue;
+      for(let s=0;s<N;s++){const i=di*N+OFF+s;if(D[i]||!E[i].length||(i>0&&!D[i-1]&&E[i-1].length))continue;
         let b=i;while(b+1<L&&!D[b+1]&&E[b+1].length)b++;
         const nl=(i>0?back[i-1]:0)+(b-i+1)+run[b+1];if(nl>lg&&(!bst||nl>bst[0]))bst=[nl,i,E[i]]}
       if(bst){let b=bst[1];while(b+1<L&&!D[b+1]&&E[b+1].length)b++;
         const kk=bst[2].map(e=>e.id).join("")+"@"+(bst[1]%N);(hints[kk]=hints[kk]||{s:bst[1]%N,es:bst[2],days:[],gain:bst[0],blocks:[]}).days.push(di);hints[kk].gain=Math.min(hints[kk].gain,bst[0]);hints[kk].blocks.push([bst[1],b])}}
     // 表のマスにも左端の線で出す（濃い線はその日いちばん長いまとまり）
-    for(let s=0;s<N;s++){const i=di*N+s,c=cell(di,s);if(!c)continue;const on=slpCfg.grid&&T[i];
+    for(let s=0;s<N;s++){const i=di*N+OFF+s,c=cell(Math.floor(i/N),i%N);if(!c)continue;const on=slpCfg.grid&&T[i];
       c.classList.toggle("rs",on);c.classList.toggle("rl",on&&la>=0&&i>=la&&i<la+lg)}
-    const col=s=>{const i=di*N+s;return !T[i]?"var(--soft)":(la>=0&&i>=la&&i<la+lg)?"#2f3f9e":"#7d8ce6"};
+    const col=s=>{const i=di*N+OFF+s;return !T[i]?"var(--soft)":(la>=0&&i>=la&&i<la+lg)?"#2f3f9e":"#7d8ce6"};
     const stops=[...Array(N)].map((_,s)=>`${col(s)} ${(s/N*100).toFixed(3)}% ${((s+1)/N*100).toFixed(3)}%`).join(",");
     const ticks=[1,2,3,4,5,6,7].map(k=>`<b class="${k%2?"t3":""}" style="left:${k*12.5}%"></b>`).join("");
     const tip=segs.length?"休める時間："+segs.join("、"):"休める時間はありません";
@@ -544,6 +557,7 @@ function sleepSum(){
   days.forEach((d,di)=>{const dk=key(d),v=get(dk);let a=-1;
     for(let s=0;s<=N;s++){const bad=s<N&&!mOf(v[s])&&evAt(dk,s).length;
       if(bad&&a<0)a=s;if(!bad&&a>=0){const ev=[...new Set([...Array(s-a)].flatMap((_,j)=>evAt(dk,a+j).map(e=>e.n)))];warn.push([di,a,s,ev]);a=-1}}});
+  warn.splice(0,warn.length,...warn.filter(([di,a])=>cell(di,a)));
   const warnHtml=warn.length?`<div class="hints">${warn.slice(0,4).map(([di,a,z,ev])=>`<p class="hint warn"><span>⚠️ ${DN[di]}曜 ${tLabel(a)}〜${tLabel(z%N)} の担当が決まっていません（${ev.map(esc).join("・")}あり）</span><button data-go="${di},${a}">その場所を見る</button></p>`).join("")}${warn.length>4?`<p class="note">ほかに${warn.length-4}か所あります</p>`:""}</div>`:"";
   const milk=list("e").find(e=>e.n==="ミルク"&&!slpCfg.awake.includes(e.id));
   const hintsHtml=hk.length?`<div class="hints">${hk.map((h,i)=>`<p class="hint"><span>💡 ${h.days.length===7?"毎日":h.days.map(d=>DN[d]).join("・")+"曜"}の${tLabel(h.s)}の${h.es.map(e=>esc(e.n)).join("・")}をほかの人に任せると、続けて${hm(h.gain).replace(/<[^>]+>/g,"")}以上休めます</span>${h.es.length===1&&h.es[0].n!=="ミルク"?`<button data-swap="${i}">${milk?"":"＋"}ミルク（ほかの人）に替える</button>`:""}</p>`).join("")}</div>`:"";
@@ -557,21 +571,20 @@ ${es.length?`<span>この予定の間は${esc(me.n)}も起きている：</span>
 <label><input type="checkbox" id="slf"${slpCfg.free?" checked":""}>だれも担当していない時間も休めるに数える</label></div></details>
 <div class="slk" style="margin:0 0 6px"><span><i style="background:#2f3f9e"></i>いちばん長く続けて休める</span><span><i style="background:#7d8ce6"></i>休める（短い休み）</span><span><i style="background:var(--soft)"></i>担当中・起きている${slpCfg.free?"":"・担当が決まっていない"}</span></div>
 ${warnHtml}${hintsHtml}
-<div class="sd h"><span></span><span class="tk"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>24時</span></span><span class="n">休める合計</span><span class="n">続けて最長</span></div>
+<div class="sd h"><span></span><span class="tk">${[0,6,12,18,24].map(h=>`<span>${(h+OFF/2)%24||(h?24:0)}時</span>`).join("")}</span><span class="n">休める合計</span><span class="n">続けて最長</span></div>
 ${rows}
 <div class="sd w" style="font-weight:800"><b>1週間</b><span>1日平均 ${hm(Math.round(wk/7))}</span><span class="n"><strong>${hm(wk)}</strong></span><span class="n"><strong>${hm(best)}</strong></span></div>`;
 }
 $("slp").addEventListener("click",e=>{
   const g=e.target.closest("[data-go]");
-  if(g){const [di,s]=g.dataset.go.split(",").map(Number);const t=document.querySelector(`#tabs [data-t="${di}"]`);if(t&&matchMedia("(max-width:700px)").matches)t.click();
-    const c=cell(di,s);if(c){const st=document.querySelector(".stk").offsetHeight;window.scrollTo({top:c.getBoundingClientRect().top+scrollY-st-60,behavior:"smooth"});c.classList.add("flash");setTimeout(()=>c.classList.remove("flash"),2500)}return}
+  if(g){const [di,s]=g.dataset.go.split(",").map(Number);const c=cell(di,s);const t=c&&document.querySelector(`#tabs [data-t="${c.dataset.c}"]`);if(t&&matchMedia("(max-width:700px)").matches)t.click();if(c){const st=document.querySelector(".stk").offsetHeight;window.scrollTo({top:c.getBoundingClientRect().top+scrollY-st-60,behavior:"smooth"});c.classList.add("flash");setTimeout(()=>c.classList.remove("flash"),2500)}return}
   const b=e.target.closest("[data-swap]");if(!b)return;const h=(window._hints||[])[+b.dataset.swap];if(!h)return;
   if(!b.classList.contains("sure")){b.classList.add("sure");b.dataset.t=b.textContent;b.textContent=`${h.days.length===7?"毎日":h.days.map(d=>DN[d]).join("・")}の${tLabel(h.s)}をミルクにします。よければもう一度押す`;setTimeout(()=>{if(b.isConnected){b.classList.remove("sure");b.textContent=b.dataset.t}},5000);return}
   let milk=list("e").find(x=>x.n==="ミルク");
   if(!milk){const used=list("e").map(x=>x.id),id=[...IDS].find(c=>!used.includes(c));milk={id,n:"ミルク",c:"#d9a21b"};saveList("e",[...list("e"),milk])}
   slpCfg.awake=slpCfg.awake.filter(x=>x!==milk.id);(()=>{try{localStorage.setItem("ikuji-sleep",JSON.stringify(slpCfg))}catch(e){}})();
   const from=h.es[0].id;begin();
-  for(const [a,z] of h.blocks)for(let i=a;i<=z;i++){const dk=key(days[Math.floor(i/N)]),s=i%N;
+  for(const [a,z] of h.blocks)for(let i=a;i<=z;i++){const dk=key(dayAt(Math.floor(i/N))),s=i%N;
     for(const [id,v] of [[from,"0"],[milk.id,"1"]]){const k=ek(id,dk),o=get(k);if(o[s]!==v){if(!(k in cur))cur[k]=o;put(k,o.slice(0,s)+v+o.slice(s+1))}}}
   end();refresh();toast(`${tLabel(h.s)}の${h.es[0].n}を「ミルク」にしました。ミルクはその時間の担当の人があげます。続けて休める時間は約${hm(h.gain).replace(/<[^>]+>/g,"")}以上になります`,true);
 });
@@ -599,7 +612,7 @@ function setSlot(d,s,m){
   setOne(d,s,m);
 }
 function setOne(d,s,m){
-  const dk=key(days[d]);
+  const dk=key(dayAt(d));
   const ks=mode==="m"?[dk]:brushE==="0"?list("e").map(e=>ek(e.id,dk)):[ek(brushE,dk)];
   for(const k of ks){
     const v=get(k);if(v[s]===m)continue;
@@ -620,12 +633,12 @@ $("g").addEventListener("pointerdown",e=>{
   const c=e.target.closest(".c");if(!c)return;
   mouse=e.pointerType==="mouse";if(!mouse)return;
   e.preventDefault();pv=pick(c);
-  begin();last=[+c.dataset.d,+c.dataset.s];setSlot(...last,pv);drag=true;
+  begin();last=[+c.dataset.c,+c.dataset.r];setSlot(+c.dataset.d,+c.dataset.s,pv);drag=true;
 });
 $("g").addEventListener("pointerover",e=>{
   if(!drag)return;const c=e.target.closest(".c");if(!c)return;
-  const d1=+c.dataset.d,s1=+c.dataset.s,[d0,s0]=last,n=Math.max(Math.abs(d1-d0),Math.abs(s1-s0));
-  for(let t=1;t<=n;t++)setSlot(Math.round(d0+(d1-d0)*t/n),Math.round(s0+(s1-s0)*t/n),pv);
+  const d1=+c.dataset.c,s1=+c.dataset.r,[d0,s0]=last,n=Math.max(Math.abs(d1-d0),Math.abs(s1-s0));
+  for(let t=1;t<=n;t++)setSlot(...rc(Math.round(d0+(d1-d0)*t/n),Math.round(s0+(s1-s0)*t/n)),pv);
   last=[d1,s1];
 });
 addEventListener("pointerup",()=>{if(drag){drag=false;end()}});
@@ -634,7 +647,7 @@ $("g").addEventListener("click",e=>{
   if(mouse&&e.detail>0){mouse=false;return}
   if(ro()){toast("書きかえるときは、上の「✏️ 書きかえる」を押してください",false);return}
   const wasMouse=mouse;mouse=false;const v=pick(c);begin();setSlot(+c.dataset.d,+c.dataset.s,v);const ch=cur&&Object.keys(cur).length;end();
-  if(!wasMouse&&ch){const d=+c.dataset.d,s=+c.dataset.s,nm=mode==="m"?(v==="0"?"空き":mOf(v).n):(v==="0"?"予定なし":(eOf(brushE)||{n:""}).n);
+  if(!wasMouse&&ch){const d=+c.dataset.d%7,s=+c.dataset.s,nm=mode==="m"?(v==="0"?"空き":mOf(v).n):(v==="0"?"予定なし":(eOf(brushE)||{n:""}).n);
     toast(`${DN[d]} ${tLabel(s)} を「${nm}」にしました`,true)}
 });
 let tT=0;
@@ -643,13 +656,13 @@ $("tundo").addEventListener("click",()=>{$("undo").click();$("toast").classList.
 $("undo").addEventListener("click",()=>{
   const u=undo.pop();if(!u)return;
   for(const k in u)put(k,u[k]);
-  for(let d=0;d<7;d++)paintDay(d);sums();$("undo").disabled=!undo.length;
+  paintAll();sums();$("undo").disabled=!undo.length;
 });
 addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="z"&&!/INPUT/.test(e.target.tagName)){e.preventDefault();$("undo").click()}});
 function setWeek(f){
   begin();
   for(const pre of ["",...list("e").map(e=>"e"+e.id+":")])days.forEach(d=>{const k=pre+key(d),v=f(pre,d);if(get(k)!==v){cur[k]=get(k);put(k,v)}});
-  for(let d=0;d<7;d++)paintDay(d);end();
+  paintAll();end();
 }
 $("clr").addEventListener("click",()=>{
   const b=$("clr");
@@ -657,6 +670,8 @@ $("clr").addEventListener("click",()=>{
   b.classList.remove("sure");b.textContent="この週を空にする";setWeek(()=>EMPTY);document.querySelector(".more").open=false;
 });
 document.addEventListener("click",e=>{const m=document.querySelector(".more");if(m.open&&!m.contains(e.target))m.open=false});
+$("dst").innerHTML=[0,3,4,5,6,7,8,9,12].map(h=>`<option value="${h}">${h}時</option>`).join("");$("dst").value=String(OFF/2);
+$("dst").addEventListener("change",e=>{OFF=+e.target.value*2;try{localStorage.setItem("ikuji-daystart",e.target.value)}catch(x){}build();toast(`1日を${e.target.value}時始まりで表示します（この端末だけの設定）`,false)});
 $("share").addEventListener("click",async()=>{
   const u=location.origin+location.pathname;
   try{if(navigator.share&&matchMedia("(pointer:coarse)").matches){await navigator.share({title:"育児シフト表",url:u});return}}catch(e){if(e&&e.name==="AbortError")return}
@@ -686,7 +701,7 @@ function take(j){
   if(Array.isArray(j.members)&&j.members.length&&pendM===null)state.members=j.members.filter(m=>m&&typeof m==="object");
   if(Array.isArray(j.etypes)&&pendE===null)state.etypes=j.etypes.filter(m=>m&&typeof m==="object");
   if(j.days&&typeof j.days==="object"){for(const k in j.days)if(!dirty[k]&&!(k in pend)){if(valid(j.days[k]))state.days[k]=j.days[k]}}
-  migrate();local();renderMembers();for(let d=0;d<7;d++)paintDay(d);sums();
+  migrate();local();renderMembers();paintAll();sums();
 }
 async function send(){
   if(!API){for(const k in pend)dirty[k]=0;pend={};pendM=null;pendE=null;return}
