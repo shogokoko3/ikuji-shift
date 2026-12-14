@@ -64,6 +64,10 @@ main{padding:16px}
 .c:hover{box-shadow:inset 0 0 0 2px var(--ink)}
 .c.now{box-shadow:inset 0 0 0 2px var(--acc)}
 .c.td{background-color:light-dark(#fff3ee,#2e2630)}
+.c.rs{position:relative;padding-left:10px}
+.c.rs::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:#dfe3ff;border-right:2px solid #2f3f9e}
+.c.rl::before{background:#2f3f9e;border-right-color:#fff}
+#g.one .c.rs{padding-left:16px}#g.one .c.rs::before{width:8px}
 .sum{margin-top:22px;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
 .sum h2{grid-column:1/-1;font-size:22px;margin:0}
 .slp{margin-top:22px;background:var(--card);border:1px solid var(--soft);border-radius:12px;padding:14px}
@@ -75,11 +79,11 @@ main{padding:16px}
 .sd{display:grid;grid-template-columns:4.2em 1fr 6.5em 7.5em;gap:4px 10px;align-items:center;padding:6px 0;border-top:1px solid var(--soft);font-size:15px}
 .sd b{font-size:15px}.sd .n{text-align:right;font-variant-numeric:tabular-nums}.sd .n strong{font-size:19px}
 .sd.h{border-top:0;color:var(--sub);font-size:13px;padding:0}
-.bar{position:relative;height:18px;border-radius:4px;overflow:hidden;min-width:0}
-.bar b{position:absolute;top:0;bottom:0;width:2px;background:var(--card)}.bar b:nth-child(1){left:25%}.bar b:nth-child(2){left:50%}.bar b:nth-child(3){left:75%}
+.sbar{position:relative;height:18px;border-radius:4px;overflow:hidden;min-width:0}
+.sbar b{position:absolute;top:0;bottom:0;width:2px;background:var(--card)}.sbar b:nth-child(1){left:25%}.sbar b:nth-child(2){left:50%}.sbar b:nth-child(3){left:75%}
 .sd .lo{color:#c2410c;font-weight:800}
 .slk{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--sub);margin-top:8px}.slk i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
-@media(max-width:600px){.sd{grid-template-columns:3.4em 1fr 5em;font-size:14px}.sd .bar{grid-column:1/-1;grid-row:2}.sd.h span:nth-child(2){display:none}}
+@media(max-width:600px){.sd{grid-template-columns:3.4em 1fr 7em;font-size:14px}.sd .n strong{font-size:17px}.sd .n{white-space:nowrap}.sd.w>span:nth-child(2){grid-column:1/-1;grid-row:2}.sd .sbar{grid-column:1/-1;grid-row:2}.sd.h span:nth-child(2){display:none}}
 .row{background:var(--card);border-radius:12px;padding:12px 14px;border:1px solid var(--soft)}
 .row div{display:flex;justify-content:space-between;font-weight:700}
 .row strong{font-size:24px}
@@ -388,7 +392,7 @@ function evSum(){
   return `<div class="evsum"><b style="align-self:center">この週の予定</b>${es.map(e=>`<span style="border-color:${okColor(e.c)}">${esc(e.n)} ${n[e.id]||0}回</span>`).join("")}</div>`;
 }
 /* 休める時間（睡眠の目安） */
-let slpCfg={who:"",awake:["1"],free:false};
+let slpCfg={who:"",awake:["1"],free:false,grid:true};
 try{Object.assign(slpCfg,JSON.parse(localStorage.getItem("ikuji-sleep")||"{}"))}catch(e){}
 const hm=n=>`${Math.floor(n/2)}<small>時間</small>${n%2?"30<small>分</small>":""}`;
 function sleepSum(){
@@ -408,26 +412,31 @@ function sleepSum(){
     for(let s=0;s<N;s++){const i=di*N+s;if(!T[i])continue;tot++;
       if(s===0||!T[i-1]){let a=i;while(a>0&&T[a-1])a--;if(run[a]>lg){lg=run[a];la=a}}}
     wk+=tot;best=Math.max(best,lg);
+    // 表のマスにも左端の線で出す（濃い線はその日いちばん長いまとまり）
+    for(let s=0;s<N;s++){const i=di*N+s,c=cell(di,s);if(!c)continue;const on=slpCfg.grid&&T[i];
+      c.classList.toggle("rs",on);c.classList.toggle("rl",on&&la>=0&&i>=la&&i<la+lg)}
     // 帯は1本の背景グラデーションで描く（スマホでも細いマスが消えないように）
-    const col=s=>{const i=di*N+s;return !T[i]?"var(--soft)":(la>=0&&i>=la&&i<la+lg)?"#2f3f9e":"#5b6fd6"};
+    const col=s=>{const i=di*N+s;return !T[i]?"var(--soft)":(la>=0&&i>=la&&i<la+lg)?"#2f3f9e":"#7d8ce6"};
     const stops=[...Array(N)].map((_,s)=>`${col(s)} ${(s/N*100).toFixed(3)}% ${((s+1)/N*100).toFixed(3)}%`).join(",");
-    const bar=`<div class="bar" aria-hidden="true" style="background:linear-gradient(to right,${stops})"><b></b><b></b><b></b></div>`;
+    const bar=`<div class="sbar" aria-hidden="true" style="background:linear-gradient(to right,${stops})"><b></b><b></b><b></b></div>`;
     return `<div class="sd"><b>${DN[di]} <small style="font-weight:400;color:var(--sub)">${d.getMonth()+1}/${d.getDate()}</small></b>${bar}<span class="n"><strong>${hm(tot)}</strong></span><span class="n ${lg<6?"lo":""}"><strong>${hm(lg)}</strong></span></div>`;
   }).join("");
   $("slp").innerHTML=`<h2>${esc(me.n)}の休める時間</h2>
 <p class="note">担当していない時間を「休める時間」として数えます。眠るには続けて休める長さが大事なので、日ごとに一番長いまとまりも出します（3時間未満は赤）。</p>
 <div class="opt"><label>だれ <select id="slw">${ms.map(m=>`<option value="${m.id}"${m.id===who?" selected":""}>${esc(m.n)}</option>`).join("")}</select></label>
 ${es.length?`<span>この予定の間は起きている：</span>${es.map(e=>`<label><input type="checkbox" class="slaw" value="${e.id}"${slpCfg.awake.includes(e.id)?" checked":""}>${esc(e.n)}</label>`).join("")}`:""}
+<label><input type="checkbox" id="slg"${slpCfg.grid?" checked":""}>表のマスにも線で出す</label>
 <label><input type="checkbox" id="slf"${slpCfg.free?" checked":""}>だれも担当していない時間も休めるに数える</label></div>
 <div class="sd h"><span></span><span>0時 ─ 6時 ─ 12時 ─ 18時 ─ 24時</span><span class="n">休める合計</span><span class="n">続けて最長</span></div>
 ${rows}
-<div class="sd" style="font-weight:800"><b>1週間</b><span>1日平均 ${hm(Math.round(wk/7))}</span><span class="n"><strong>${hm(wk)}</strong></span><span class="n"><strong>${hm(best)}</strong></span></div>
-<div class="slk"><span><i style="background:#2f3f9e"></i>その日いちばん長く続けて休める時間</span><span><i style="background:#5b6fd6"></i>休める時間</span><span><i style="background:var(--soft)"></i>担当・起きる予定${slpCfg.free?"":"・だれも担当していない時間"}</span></div>`;
+<div class="sd w" style="font-weight:800"><b>1週間</b><span>1日平均 ${hm(Math.round(wk/7))}</span><span class="n"><strong>${hm(wk)}</strong></span><span class="n"><strong>${hm(best)}</strong></span></div>
+<div class="slk"><span><i style="background:#2f3f9e"></i>その日いちばん長く続けて休める時間</span><span>表のマスの左端：<i style="background:#dfe3ff;border-right:2px solid #2f3f9e;width:8px;height:12px"></i>休める <i style="background:#2f3f9e;width:8px;height:12px"></i>いちばん長いまとまり</span><span><i style="background:#7d8ce6"></i>休める時間</span><span><i style="background:var(--soft)"></i>担当・起きる予定${slpCfg.free?"":"・だれも担当していない時間"}</span></div>`;
 }
 function saveSlp(){localStorage.setItem("ikuji-sleep",JSON.stringify(slpCfg));sleepSum()}
 $("slp").addEventListener("change",e=>{
   if(e.target.id==="slw")slpCfg.who=e.target.value;
   else if(e.target.id==="slf")slpCfg.free=e.target.checked;
+  else if(e.target.id==="slg")slpCfg.grid=e.target.checked;
   else if(e.target.classList.contains("slaw"))slpCfg.awake=[...$("slp").querySelectorAll(".slaw:checked")].map(x=>x.value);
   saveSlp();
 });
