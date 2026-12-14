@@ -38,7 +38,18 @@ main{padding:16px}
 .hd.sat{color:var(--blue)}.hd.sun{color:var(--acc)}.hd.today.sat,.hd.today.sun{color:#fff}
 .tm{font-size:13px;color:var(--sub);text-align:right;padding:0 6px;line-height:22px;height:22px;font-weight:700}
 .tm.b{border-bottom:1px solid var(--line)}.tm.b.s6{border-bottom:2px solid var(--sub)}
-.c{height:22px;border:0;border-left:1px solid var(--line);padding:0 4px;background:transparent;font-size:12px;font-weight:700;color:#fff;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;width:100%;line-height:22px}
+.c{height:22px;border:0;border-left:1px solid var(--line);padding:0 3px 0 4px;background:transparent;font-size:12px;font-weight:700;color:#fff;text-align:left;white-space:nowrap;overflow:hidden;display:flex;align-items:center;gap:3px;width:100%;line-height:22px}
+.c .nm{flex:1;overflow:hidden;text-overflow:ellipsis}
+.c .ev{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:16px;padding:0 5px;border-radius:8px;border:1px solid #fff;font-weight:800}
+.mode{display:inline-flex;border:2px solid var(--ink);border-radius:12px;overflow:hidden}
+.mode button{min-height:40px;padding:4px 12px;border:0;background:var(--card);font-weight:700;font-size:15px}
+.mode button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chip.ev2{border-radius:10px}
+.daily{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:700;min-height:44px;padding:0 6px;cursor:pointer}
+.daily input{width:22px;height:22px;accent-color:var(--acc)}
+.evsum{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.evsum span{background:var(--card);border:1px solid var(--soft);border-radius:999px;padding:4px 12px;font-weight:700}
+#me h3{font-size:16px;margin:14px 0 6px}
 .c.a{border-bottom:1px dashed var(--line)}
 .c.b{border-bottom:1px solid var(--line)}
 .c.b.s6{border-bottom:2px solid var(--sub)}
@@ -86,7 +97,8 @@ main{padding:16px}
 #mem{display:none}
 #g.one{grid-template-columns:64px minmax(0,1fr)}
 #g.one .hd{display:none}
-#g.one .c{height:38px;line-height:38px;font-size:17px;padding:0 12px}
+#g.one .c{height:38px;line-height:38px;font-size:17px;padding:0 8px 0 12px}
+#g.one .c .ev{font-size:15px;line-height:26px;padding:0 10px;border-radius:13px}
 #g.one .tm{height:38px;line-height:38px;font-size:16px;padding:0 8px}
 }
 </style>
@@ -95,7 +107,7 @@ main{padding:16px}
 <body>
 <header><div class="wrap">
 <h1>育児シフト表</h1>
-<p class="note">担当者を選んで、マスをタップ（パソコンはドラッグでまとめて塗れます）。同じ人のマスをもう一度押すと空きに戻ります。</p>
+<p class="note">「担当」では人を選んでマスを塗ります。「予定」では授乳や沐浴などを選んで、その時刻のマスを押します。同じものをもう一度押すと消えます（パソコンはドラッグでまとめて入れられます）。</p>
 <div class="bar" id="mem" role="group" aria-label="担当者"></div>
 <div class="bar">
 <div class="week">
@@ -107,13 +119,17 @@ main{padding:16px}
 <button class="tool" id="undo" disabled>元に戻す</button>
 <button class="tool" id="copy">前の週をコピー</button>
 <button class="tool" id="clr">この週を空にする</button>
-<button class="tool" id="edm">メンバーを編集</button>
+<button class="tool" id="edm">メンバー・予定の編集</button>
 <span id="st">読み込み中…</span>
 </div>
 <div id="me">
-<div class="hdr"><h2>メンバーの編集</h2><button class="x" id="mx" aria-label="閉じる">×</button></div>
-<div id="ml"></div>
-<div class="bar" style="margin-top:4px"><button class="tool" id="madd">＋ メンバーを追加</button><button class="tool" id="mclose">閉じる</button></div>
+<div class="hdr"><h2>メンバー・予定の編集</h2><button class="x" id="mx" aria-label="閉じる">×</button></div>
+<h3>メンバー</h3>
+<div id="ml" data-l="m"></div>
+<button class="tool add" data-l="m">＋ メンバーを追加</button>
+<h3>予定の種類</h3>
+<div id="el" data-l="e"></div>
+<div class="bar" style="margin-top:4px"><button class="tool add" data-l="e">＋ 予定の種類を追加</button><button class="tool" id="mclose">閉じる</button></div>
 </div>
 </div></header>
 <main><div class="wrap">
@@ -143,53 +159,74 @@ const okColor=c=>/^#[0-9a-f]{6}$/i.test(c)?c:"#888888";
 const txtOn=c=>{const h=okColor(c),r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);return (r*299+g*587+b*114)/1000>170?"#2b2228":"#fff"};
 
 let brush="1",start=monday(new Date()),days=[],undo=[],cur=null,sel="0";
-let state={members:null,days:{}};
-try{const s=JSON.parse(localStorage.getItem("ikuji-shift-web")||"null");if(s&&typeof s==="object")state={members:Array.isArray(s.members)?s.members:null,days:s.days&&typeof s.days==="object"?s.days:{}}}catch(e){}
+let state={members:null,etypes:null,days:{}};
+try{const s=JSON.parse(localStorage.getItem("ikuji-shift-web")||"null");if(s&&typeof s==="object")state={members:Array.isArray(s.members)?s.members:null,etypes:Array.isArray(s.etypes)?s.etypes:null,days:s.days&&typeof s.days==="object"?s.days:{}}}catch(e){}
 const local=()=>{try{localStorage.setItem("ikuji-shift-web",JSON.stringify(state))}catch(e){}};
-const members=()=>{const l=Array.isArray(state.members)&&state.members.length?state.members:DEF;return l.filter(m=>m&&typeof m.id==="string"&&IDS.includes(m.id)&&m.id.length===1)};
-const mOf=id=>members().find(m=>m.id===id);
 const get=k=>{const v=state.days[k];return valid(v)?v:EMPTY};
 
-/* members UI */
+/* members & event types */
+const DEFE=[{id:"1",n:"授乳",c:"#e0623f"},{id:"2",n:"沐浴",c:"#2bb3a0"}];
+const LS={m:{k:"members",def:DEF,box:"ml",nm:"新しいメンバー",min:1,pre:""},e:{k:"etypes",def:DEFE,box:"el",nm:"新しい予定",min:0,pre:"e:"}};
+const list=t=>{const v=state[LS[t].k],l=Array.isArray(v)&&(v.length||t==="e")?v:LS[t].def;return l.filter(m=>m&&typeof m.id==="string"&&m.id.length===1&&IDS.includes(m.id))};
+const members=()=>list("m");
+const mOf=id=>members().find(m=>m.id===id);
+const eOf=id=>list("e").find(m=>m.id===id);
+let mode="m",brushE="1",daily=false;
 function renderMembers(){
-  const ms=members();
+  const ms=members(),es=list("e");
   if(brush!=="0"&&!mOf(brush))brush=ms[0]?ms[0].id:"0";
-  const chip=(m,short)=>`<button class="chip" data-b="${m.id}" aria-pressed="${brush===m.id}" style="${short?`background:${okColor(m.c)};color:${txtOn(m.c)}`:""}"><i style="background:${okColor(m.c)}"></i>${esc(m.n||"（名前なし）")}</button>`;
-  $("mem").innerHTML=ms.map(m=>chip(m,false)).join("")+`<button class="chip er" data-b="0" aria-pressed="${brush==="0"}"><i></i>空きにする</button>`;
-  $("mem2").innerHTML=ms.map(m=>chip(m,true)).join("")+`<button class="chip er" data-b="0" aria-pressed="${brush==="0"}"><i></i>空き</button>`;
+  if(brushE!=="0"&&!eOf(brushE))brushE=es[0]?es[0].id:"0";
+  const b=mode==="m"?brush:brushE;
+  const chip=(m,short)=>`<button class="chip${mode==="e"?" ev2":""}" data-b="${m.id}" aria-pressed="${b===m.id}" style="${short?`background:${okColor(m.c)};color:${txtOn(m.c)}`:""}"><i style="background:${okColor(m.c)}"></i>${esc(m.n||"（名前なし）")}</button>`;
+  const sw=`<span class="mode" role="group" aria-label="入れるもの"><button data-mode="m" aria-pressed="${mode==="m"}">担当</button><button data-mode="e" aria-pressed="${mode==="e"}">予定</button></span>`;
+  const items=mode==="m"?ms:es;
+  const er=mode==="m"?["空きにする","空き"]:["予定を消す","消す"];
+  const dl=mode==="e"?`<label class="daily"><input type="checkbox" class="dly"${daily?" checked":""}>毎日同じ時刻</label>`:"";
+  $("mem").innerHTML=sw+items.map(m=>chip(m,false)).join("")+`<button class="chip er" data-b="0" aria-pressed="${b==="0"}"><i></i>${er[0]}</button>`+dl;
+  $("mem2").innerHTML=sw+items.map(m=>chip(m,true)).join("")+`<button class="chip er" data-b="0" aria-pressed="${b==="0"}"><i></i>${er[1]}</button>`+dl;
   $("mc").textContent=ms.map(m=>`.c[data-m="${m.id}"]{background:${okColor(m.c)}!important;color:${txtOn(m.c)}}`).join("");
 }
-for(const g of ["mem","mem2"])$(g).addEventListener("click",e=>{const b=e.target.closest("[data-b]");if(!b)return;brush=b.dataset.b;for(const c of document.querySelectorAll("#mem [data-b],#mem2 [data-b]"))c.setAttribute("aria-pressed",c.dataset.b===brush)});
-
-function renderEditor(){
-  $("ml").innerHTML=members().map(m=>`<div class="mr" data-id="${m.id}"><input type="color" value="${okColor(m.c)}" aria-label="色"><input type="text" value="${esc(m.n||"")}" maxlength="12" aria-label="名前"><button class="tool del">削除</button></div>`).join("");
+for(const g of ["mem","mem2"]){
+  $(g).addEventListener("click",e=>{
+    const md=e.target.closest("[data-mode]");if(md){mode=md.dataset.mode;renderMembers();return}
+    const b=e.target.closest("[data-b]");if(!b)return;
+    if(mode==="m")brush=b.dataset.b;else brushE=b.dataset.b;
+    for(const c of document.querySelectorAll("#mem [data-b],#mem2 [data-b]"))c.setAttribute("aria-pressed",c.dataset.b===b.dataset.b);
+  });
+  $(g).addEventListener("change",e=>{if(e.target.classList.contains("dly")){daily=e.target.checked;for(const c of document.querySelectorAll(".dly"))c.checked=daily}});
 }
-function saveMembers(list){state.members=list;local();renderMembers();for(let d=0;d<7;d++)paintDay(d);sums();putRemote("members",list)}
+function renderEditor(){
+  for(const t of ["m","e"])$(LS[t].box).innerHTML=list(t).map(m=>`<div class="mr" data-id="${m.id}"><input type="color" value="${okColor(m.c)}" aria-label="色"><input type="text" value="${esc(m.n||"")}" maxlength="12" aria-label="名前"><button class="tool del">削除</button></div>`).join("")||`<p class="empty">まだありません</p>`;
+}
+function saveList(t,l){state[LS[t].k]=l;local();renderMembers();for(let d=0;d<7;d++)paintDay(d);sums();putRemote(LS[t].k,l)}
 $("edm").addEventListener("click",()=>{if($("me").classList.contains("on")){closeMe();return}renderEditor();$("me").classList.add("on");$("edm").setAttribute("aria-expanded","true")});
 const closeMe=()=>{$("me").classList.remove("on");$("edm").setAttribute("aria-expanded","false")};
 $("mclose").addEventListener("click",closeMe);$("mx").addEventListener("click",closeMe);
 addEventListener("keydown",e=>{if(e.key==="Escape")closeMe()});
-$("ml").addEventListener("change",e=>{
-  const r=e.target.closest(".mr");if(!r)return;
-  const list=members().map(m=>({...m}));const m=list.find(x=>x.id===r.dataset.id);if(!m)return;
-  if(e.target.type==="color")m.c=e.target.value;else m.n=e.target.value.trim().slice(0,12)||"（名前なし）";
-  saveMembers(list);
-});
-$("ml").addEventListener("click",e=>{
-  const b=e.target.closest(".del");if(!b)return;
-  if(!b.classList.contains("sure")){b.classList.add("sure");b.textContent="本当に削除？";setTimeout(()=>{b.classList.remove("sure");b.textContent="削除"},3000);return}
-  const id=b.closest(".mr").dataset.id;
-  if(members().length<=1)return;
-  for(const k in state.days){const v=get(k);if(v.includes(id)){const nv=v.split(id).join("0");state.days[k]=nv;save(k)}}
-  saveMembers(members().filter(m=>m.id!==id));renderEditor();
-});
-$("madd").addEventListener("click",()=>{
-  const list=members().map(m=>({...m}));const used=new Set(list.map(m=>m.id));
+for(const t of ["m","e"]){
+  const box=$(LS[t].box);
+  box.addEventListener("change",e=>{
+    const r=e.target.closest(".mr");if(!r)return;
+    const l=list(t).map(m=>({...m}));const m=l.find(x=>x.id===r.dataset.id);if(!m)return;
+    if(e.target.type==="color")m.c=e.target.value;else m.n=e.target.value.trim().slice(0,12)||"（名前なし）";
+    saveList(t,l);
+  });
+  box.addEventListener("click",e=>{
+    const b=e.target.closest(".del");if(!b)return;
+    if(!b.classList.contains("sure")){b.classList.add("sure");b.textContent="本当に削除？";setTimeout(()=>{b.classList.remove("sure");b.textContent="削除"},3000);return}
+    const id=b.closest(".mr").dataset.id;
+    if(list(t).length<=LS[t].min)return;
+    for(const k in state.days){if((t==="e")!==k.startsWith("e:"))continue;const v=get(k);if(v.includes(id))put(k,v.split(id).join("0"))}
+    saveList(t,list(t).filter(m=>m.id!==id));renderEditor();
+  });
+}
+document.querySelectorAll("#me .add").forEach(btn=>btn.addEventListener("click",()=>{
+  const t=btn.dataset.l,l=list(t).map(m=>({...m}));const used=new Set(l.map(m=>m.id));
   const id=[...IDS].find(c=>!used.has(c));if(!id)return;
-  const c=PAL.find(p=>!list.some(m=>m.c===p))||PAL[list.length%PAL.length];
-  list.push({id,n:"新しいメンバー",c});saveMembers(list);renderEditor();
-  const inp=$("ml").lastElementChild.querySelector("input[type=text]");inp.focus();inp.select();
-});
+  const c=PAL.find(p=>!l.some(m=>m.c===p))||PAL[l.length%PAL.length];
+  l.push({id,n:LS[t].nm,c});saveList(t,l);renderEditor();
+  const inp=$(LS[t].box).lastElementChild.querySelector("input[type=text]");inp.focus();inp.select();
+}));
 
 /* grid */
 function build(){
@@ -222,11 +259,12 @@ $("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(!
 const cell=(d,s)=>$("g").querySelector(`.c[data-d="${d}"][data-s="${s}"]`);
 function paintDay(d){
   if(!days[d])return;
-  const v=get(key(days[d]));
+  const v=get(key(days[d])),ev=get("e:"+key(days[d]));
   for(let s=0;s<N;s++){
-    const c=cell(d,s),id=mOf(v[s])?v[s]:"0",first=id!=="0"&&(s===0||v[s-1]!==id);
-    c.dataset.m=id;c.textContent=first?mOf(id).n:"";
-    c.setAttribute("aria-label",`${DN[d]} ${tLabel(s)} ${id!=="0"?mOf(id).n:"空き"}`);
+    const c=cell(d,s),id=mOf(v[s])?v[s]:"0",first=id!=="0"&&(s===0||v[s-1]!==id),e=eOf(ev[s]),ef=e&&(s===0||ev[s-1]!==ev[s]);
+    c.dataset.m=id;c.dataset.e=e?e.id:"0";
+    c.innerHTML=`<span class="nm">${first?esc(mOf(id).n):""}</span>`+(e?`<span class="ev" style="background:${okColor(e.c)};color:${txtOn(e.c)}${ef?"":";opacity:.55"}">${ef?esc(e.n):"〃"}</span>`:"");
+    c.setAttribute("aria-label",`${DN[d]} ${tLabel(s)} ${id!=="0"?mOf(id).n:"空き"}${e?" 予定："+e.n:""}`);
   }
 }
 function markNow(){
@@ -236,24 +274,33 @@ function markNow(){
 }
 setInterval(markNow,60000);
 
+function evSum(){
+  const es=list("e");if(!es.length)return"";const n={};
+  for(const d of days){const v=get("e:"+key(d));for(let s=0;s<N;s++)if(eOf(v[s])&&(s===0||v[s-1]!==v[s]))n[v[s]]=(n[v[s]]||0)+1}
+  return `<div class="evsum"><b style="align-self:center">この週の予定</b>${es.map(e=>`<span style="border-color:${okColor(e.c)}">${esc(e.n)} ${n[e.id]||0}回</span>`).join("")}</div>`;
+}
 function sums(){
   const ms=members(),cnt={};let filled=0;
   for(const d of days){for(const ch of get(key(d)))if(mOf(ch)){cnt[ch]=(cnt[ch]||0)+1;filled++}}
   const mx=Math.max(1,...ms.map(m=>cnt[m.id]||0)),total=7*N;
   $("sum").innerHTML=`<h2>この週の担当時間</h2>`+ms.map(m=>`<div class="row"><div><span>${esc(m.n)}</span><strong>${(cnt[m.id]||0)/2}<small style="font-size:14px">時間</small></strong></div><div class="track"><span style="width:${(cnt[m.id]||0)/mx*100}%;background:${okColor(m.c)}"></span></div></div>`).join("")+
-  `<div class="row"><div><span>未割り当て</span><strong>${(total-filled)/2}<small style="font-size:14px">時間</small></strong></div><div class="track"><span style="width:${filled/total*100}%;background:var(--ink)"></span></div><p class="empty" style="margin:6px 0 0">168時間のうち ${filled/2}時間 埋まっています</p></div>`;
+  evSum()+`<div class="row"><div><span>未割り当て</span><strong>${(total-filled)/2}<small style="font-size:14px">時間</small></strong></div><div class="track"><span style="width:${filled/total*100}%;background:var(--ink)"></span></div><p class="empty" style="margin:6px 0 0">168時間のうち ${filled/2}時間 埋まっています</p></div>`;
 }
 
 /* editing */
 function put(k,v){state.days[k]=v;save(k)}
 function setSlot(d,s,m){
-  const k=key(days[d]),v=get(k);
+  if(mode==="e"&&daily){for(let i=0;i<7;i++)setOne(i,s,m);return}
+  setOne(d,s,m);
+}
+function setOne(d,s,m){
+  const k=(mode==="e"?"e:":"")+key(days[d]),v=get(k);
   if(v[s]===m)return;
   if(cur&&!(k in cur))cur[k]=v;
   put(k,v.slice(0,s)+m+v.slice(s+1));
   paintDay(d);
 }
-const pick=c=>brush!=="0"&&c.dataset.m===brush?"0":brush;
+const pick=c=>mode==="e"?(brushE!=="0"&&c.dataset.e===brushE?"0":brushE):(brush!=="0"&&c.dataset.m===brush?"0":brush);
 function begin(){cur={}}
 function end(){if(cur&&Object.keys(cur).length){undo.push(cur);if(undo.length>100)undo.shift();$("undo").disabled=false;sums()}cur=null}
 let drag=false,pv="0",mouse=false,last=null;
@@ -281,13 +328,13 @@ $("undo").addEventListener("click",()=>{
   for(let d=0;d<7;d++)paintDay(d);sums();$("undo").disabled=!undo.length;
 });
 addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="z"&&!/INPUT/.test(e.target.tagName)){e.preventDefault();$("undo").click()}});
-function setWeek(vals){
+function setWeek(f){
   begin();
-  days.forEach((d,i)=>{const k=key(d),v=vals[i];if(get(k)!==v){cur[k]=get(k);put(k,v)}});
+  for(const pre of ["","e:"])days.forEach(d=>{const k=pre+key(d),v=f(pre,d);if(get(k)!==v){cur[k]=get(k);put(k,v)}});
   for(let d=0;d<7;d++)paintDay(d);end();
 }
-$("clr").addEventListener("click",()=>setWeek(days.map(()=>EMPTY)));
-$("copy").addEventListener("click",()=>setWeek(days.map(d=>get(key(addD(d,-7))))));
+$("clr").addEventListener("click",()=>setWeek(()=>EMPTY));
+$("copy").addEventListener("click",()=>setWeek((pre,d)=>get(pre+key(addD(d,-7)))));
 const go=n=>{start=n;undo=[];$("undo").disabled=true;try{history.replaceState(null,"","#w"+key(n))}catch(e){}build()};
 const fromHash=()=>{const m=/^#w(\d{4})-(\d{2})-(\d{2})$/.exec(location.hash);return m?monday(new Date(+m[1],m[2]-1,+m[3])):null};
 addEventListener("hashchange",()=>{const n=fromHash();if(n&&key(n)!==key(start))go(n)});
@@ -297,22 +344,23 @@ $("today").addEventListener("click",()=>go(monday(new Date())));
 
 /* saving (Google Apps Script web app) */
 const status=(t,bad)=>{$("st").textContent=t;$("st").classList.toggle("bad",!!bad)};
-const dirty={};let pend={},pendM=null,timer=0,sending=false,ver=-1,loaded=false;
+const dirty={};let pend={},pendM=null,pendE=null,timer=0,sending=false,ver=-1,loaded=false;
 function save(k){local();dirty[k]=1;pend[k]=get(k);queue()}
-function putRemote(path,val){if(path==="members"){pendM=val;queue()}}
+function putRemote(path,val){if(path==="members")pendM=val;else if(path==="etypes")pendE=val;queue()}
 function queue(){clearTimeout(timer);timer=setTimeout(send,600)}
 function take(j){
   if(!j||typeof j!=="object")return;
   if(typeof j.v==="number")ver=j.v;
   if(Array.isArray(j.members)&&j.members.length&&pendM===null)state.members=j.members.filter(m=>m&&typeof m==="object");
+  if(Array.isArray(j.etypes)&&pendE===null)state.etypes=j.etypes.filter(m=>m&&typeof m==="object");
   if(j.days&&typeof j.days==="object"){for(const k in j.days)if(!dirty[k]&&!(k in pend)){if(valid(j.days[k]))state.days[k]=j.days[k]}}
   local();renderMembers();for(let d=0;d<7;d++)paintDay(d);sums();
 }
 async function send(){
-  if(!API){for(const k in pend)dirty[k]=0;pend={};pendM=null;return}
+  if(!API){for(const k in pend)dirty[k]=0;pend={};pendM=null;pendE=null;return}
   if(sending){queue();return}
-  const body={days:pend};if(pendM)body.members=pendM;
-  pend={};const sentM=pendM;pendM=null;sending=true;status("保存中…");
+  const body={days:pend};if(pendM)body.members=pendM;if(pendE)body.etypes=pendE;
+  pend={};const sentM=pendM,sentE=pendE;pendM=null;pendE=null;sending=true;status("保存中…");
   try{
     const r=await fetch(API,{method:"POST",body:JSON.stringify(body)});
     const j=await r.json();if(!j.ok)throw 0;
@@ -321,12 +369,13 @@ async function send(){
   }catch(e){
     for(const k in body.days)if(!(k in pend))pend[k]=body.days[k];
     if(sentM&&!pendM)pendM=sentM;
+    if(sentE&&!pendE)pendE=sentE;
     status("保存できませんでした。少し待って自動でやり直します",true);setTimeout(queue,5000);
   }
   sending=false;
 }
 async function poll(){
-  if(!API||sending||Object.keys(pend).length||pendM)return;
+  if(!API||sending||Object.keys(pend).length||pendM||pendE)return;
   try{
     const r=await fetch(API+"?v="+ver);const j=await r.json();
     if(j.ok){if(j.changed!==false)take(j);loaded=true;status("家族と共有中")}
