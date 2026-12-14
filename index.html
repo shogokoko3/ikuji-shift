@@ -108,6 +108,8 @@ main{padding:16px}
 @media(max-width:600px){.grid{grid-template-columns:44px repeat(7,minmax(0,1fr))}.c{padding:0 2px;font-size:12px}.hd{font-size:14px}.tm{font-size:13px;padding:0 3px}.week b{min-width:0}h1{font-size:30px}}
 @media(max-width:700px){
 .stk{position:sticky;top:0;z-index:3;background:var(--bg);padding:8px 0;margin:-8px 0 8px}
+.hd{top:var(--stk,0px)}
+#g:not(.one) .c.rs{padding-left:5px}#g:not(.one) .c.rs::before{width:2px;border-right-width:1.5px}
 .tabs{display:flex;gap:4px}
 .pal{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .pal .chip{flex:1 1 60px;justify-content:center;padding:4px 6px;font-size:15px;min-height:44px;border-radius:10px;border:3px solid transparent;white-space:nowrap}
@@ -292,6 +294,8 @@ document.querySelectorAll("#me .add").forEach(btn=>btn.addEventListener("click",
   const inp=$(LS[t].box).lastElementChild.querySelector("input[type=text]");inp.focus();inp.select();
 }));
 
+/* スマホでは日の見出しを、上に固定したタブとボタンのすぐ下で止める */
+{const st=document.querySelector(".stk");if(st){const f=()=>document.documentElement.style.setProperty("--stk",(getComputedStyle(st).position==="sticky"?st.offsetHeight-8:0)+"px");new ResizeObserver(f).observe(st);addEventListener("resize",f);f()}}
 /* bulk schedule */
 {
   const sl=[...Array(N)].map((_,i)=>`<option value="${i}">${tLabel(i)}</option>`).join("");
