@@ -56,9 +56,12 @@ main{padding:16px}
 #st{font-size:13px;color:var(--sub);margin-left:auto}
 #st.bad{color:var(--acc);font-weight:700}
 /* member editor */
-#me{display:none;margin-top:12px;background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:12px 14px}
+#me{display:none;position:fixed;z-index:20;top:12px;right:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #me.on{display:block}
-#me h2{font-size:18px;margin:0 0 8px}
+#me .hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#me h2{font-size:18px;margin:0}
+#me .x{min-height:44px;min-width:44px;border:0;background:transparent;font-size:22px;border-radius:10px}
+@media(max-width:700px){#me{top:auto;bottom:0;right:0;left:0;width:auto;max-height:55vh;border-radius:16px 16px 0 0;border-width:2px 0 0}}
 .mr{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .mr input[type=text]{flex:1;font-size:16px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .mr input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--bg);flex:none}
@@ -108,7 +111,7 @@ main{padding:16px}
 <span id="st">読み込み中…</span>
 </div>
 <div id="me">
-<h2>メンバー</h2>
+<div class="hdr"><h2>メンバーの編集</h2><button class="x" id="mx" aria-label="閉じる">×</button></div>
 <div id="ml"></div>
 <div class="bar" style="margin-top:4px"><button class="tool" id="madd">＋ メンバーを追加</button><button class="tool" id="mclose">閉じる</button></div>
 </div>
@@ -162,8 +165,10 @@ function renderEditor(){
   $("ml").innerHTML=members().map(m=>`<div class="mr" data-id="${m.id}"><input type="color" value="${okColor(m.c)}" aria-label="色"><input type="text" value="${esc(m.n||"")}" maxlength="12" aria-label="名前"><button class="tool del">削除</button></div>`).join("");
 }
 function saveMembers(list){state.members=list;local();renderMembers();for(let d=0;d<7;d++)paintDay(d);sums();putRemote("members",list)}
-$("edm").addEventListener("click",()=>{renderEditor();$("me").classList.add("on")});
-$("mclose").addEventListener("click",()=>$("me").classList.remove("on"));
+$("edm").addEventListener("click",()=>{if($("me").classList.contains("on")){closeMe();return}renderEditor();$("me").classList.add("on");$("edm").setAttribute("aria-expanded","true")});
+const closeMe=()=>{$("me").classList.remove("on");$("edm").setAttribute("aria-expanded","false")};
+$("mclose").addEventListener("click",closeMe);$("mx").addEventListener("click",closeMe);
+addEventListener("keydown",e=>{if(e.key==="Escape")closeMe()});
 $("ml").addEventListener("change",e=>{
   const r=e.target.closest(".mr");if(!r)return;
   const list=members().map(m=>({...m}));const m=list.find(x=>x.id===r.dataset.id);if(!m)return;
