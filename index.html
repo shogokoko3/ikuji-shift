@@ -51,7 +51,7 @@ button{cursor:pointer}
 .glg:empty{display:none}
 .glg i{display:inline-block;width:7px;height:14px;vertical-align:middle}
 .mode .sm{display:none}
-.toast{width:max-content;position:fixed;left:50%;bottom:16px;transform:translate(-50%,150%);z-index:30;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;font-size:15px;font-weight:700;transition:transform .2s;max-width:calc(100vw - 24px)}
+.toast{width:max-content;position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translate(-50%,150%);z-index:30;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;font-size:15px;font-weight:700;transition:transform .2s;max-width:calc(100vw - 24px)}
 .toast.on{transform:translate(-50%,0)}
 .toast.top{bottom:auto;top:12px;transform:translate(-50%,-150%)}.toast.top.on{transform:translate(-50%,0)}
 .edr{display:none}
@@ -62,7 +62,10 @@ button{cursor:pointer}
 .help summary{border:1px solid var(--line);border-radius:999px;padding:0 12px;background:var(--card);color:var(--ink)}
 .hints{grid-column:1/-1;display:grid;gap:6px;margin:6px 0 10px}
 .hints .hint{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+.hint.warn{background:light-dark(#fde8ec,#3a2026);color:light-dark(#b4234a,#f9a8b8)}
 .hints .hint button{min-height:38px;border-radius:8px;border:1px solid currentColor;background:var(--card);color:inherit;font-weight:800;padding:2px 12px}
+.hints .hint button.sure{background:light-dark(#9a3412,#fdba74);color:var(--card)}
+.c.flash{animation:fl .5s ease-in-out 4 alternate}@keyframes fl{to{box-shadow:inset 0 0 0 4px var(--acc)}}
 #copy.sure{background:var(--acc);border-color:var(--acc);color:#fff}
 .toast button{white-space:nowrap;flex:none;min-height:40px;border:0;border-radius:8px;background:var(--bg);color:var(--ink);font-weight:800;padding:4px 12px}
 .toast button[hidden]{display:none}
@@ -149,7 +152,8 @@ main{padding:16px}
 @media(max-width:700px){header{padding:12px 12px 10px}.tb{gap:8px}.week{width:100%}.week b{flex:1;font-size:18px}.lg{display:none}.nav{min-width:48px}.acts{width:100%}.acts>.tool{flex:1 1 auto;padding:6px 10px}.sum{grid-template-columns:1fr 1fr}.sum .row{padding:10px}.sum .row strong{font-size:20px}.evsum{grid-column:1/-1}}
 @media(max-width:700px){
 .edr{display:flex;gap:8px;align-items:center;margin-top:6px}
-.nowmini{flex:1;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nowmini{flex:1;font-size:13px;font-weight:700;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body.ro #undo{display:none}
 .edt{flex:none;min-height:42px;border-radius:10px;border:2px solid var(--ink);background:var(--card);font-weight:800;font-size:15px;padding:2px 12px}
 .edt[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 body.ro .pal{display:none}
@@ -475,7 +479,7 @@ function markNow(){
   let nx=null;
   for(let i=s0+1;i<s0+N&&!nx;i++){const [k,s]=at(i);const ev=evAt(k,s).filter(e=>{const [kp,sp]=at(i-1);return get(ek(e.id,kp))[sp]!=="1"});if(ev.length)nx=[i,ev]}
   const tl=i=>{const [k,s]=at(i);return (k!==k0?"明日 ":"")+tLabel(s)};
-  $("nowm").textContent=`いま ${m?m.n+"（"+tl(end+1)+"まで）":"担当なし"}${nx?" ・次 "+tl(nx[0])+" "+nx[1].map(e=>e.n).join("・"):""}`;
+  $("nowm").innerHTML=`いま ${m?esc(m.n)+" 〜"+tl(end+1):"担当なし"}${nx?`<br>次 ${tl(nx[0])} ${nx[1].map(e=>esc(e.n)).join("・")}${(()=>{const [k,s]=at(nx[0]);const w=mOf(get(k)[s]);return w?"（"+esc(w.n)+"）":""})()}`:""}`;
   $("nowb").innerHTML=`<span class="t">いま ${n.getHours()}:${String(n.getMinutes()).padStart(2,"0")}</span>`+
     (m?`<span class="who"><i style="background:${okColor(m.c)}"></i>担当 <b>${esc(m.n)}</b><span class="sub">（${tl(end+1)}まで）</span></span>`:`<span class="who">担当 <b>まだ決まっていません</b></span>`)+
     (nx?`<span>次の予定 <b>${tl(nx[0])} ${nx[1].map(e=>esc(e.n)).join("・")}</b>${(()=>{const [k,s]=at(nx[0]);const w=mOf(get(k)[s]);return w?`<span class="sub">（${esc(w.n)}）</span>`:""})()}</span>`:"");
@@ -535,6 +539,12 @@ function sleepSum(){
     return `<div class="sd"><b>${DN[di]} <small style="font-weight:400;color:var(--sub)">${d.getMonth()+1}/${d.getDate()}</small></b>${bar}<span class="n"><strong>${hm(tot)}</strong></span><span class="n ${lg<6?"lo":""}"><strong>${hm(lg)}</strong></span></div>`;
   }).join("");
   const hk=Object.values(hints);window._hints=hk;
+  // 担当が決まっていないのに予定がある時間
+  const warn=[];
+  days.forEach((d,di)=>{const dk=key(d),v=get(dk);let a=-1;
+    for(let s=0;s<=N;s++){const bad=s<N&&!mOf(v[s])&&evAt(dk,s).length;
+      if(bad&&a<0)a=s;if(!bad&&a>=0){const ev=[...new Set([...Array(s-a)].flatMap((_,j)=>evAt(dk,a+j).map(e=>e.n)))];warn.push([di,a,s,ev]);a=-1}}});
+  const warnHtml=warn.length?`<div class="hints">${warn.slice(0,4).map(([di,a,z,ev])=>`<p class="hint warn"><span>⚠️ ${DN[di]}曜 ${tLabel(a)}〜${tLabel(z%N)} の担当が決まっていません（${ev.map(esc).join("・")}あり）</span><button data-go="${di},${a}">その場所を見る</button></p>`).join("")}${warn.length>4?`<p class="note">ほかに${warn.length-4}か所あります</p>`:""}</div>`:"";
   const milk=list("e").find(e=>e.n==="ミルク"&&!slpCfg.awake.includes(e.id));
   const hintsHtml=hk.length?`<div class="hints">${hk.map((h,i)=>`<p class="hint"><span>💡 ${h.days.length===7?"毎日":h.days.map(d=>DN[d]).join("・")+"曜"}の${tLabel(h.s)}の${h.es.map(e=>esc(e.n)).join("・")}をほかの人に任せると、続けて${hm(h.gain).replace(/<[^>]+>/g,"")}以上休めます</span>${h.es.length===1&&h.es[0].n!=="ミルク"?`<button data-swap="${i}">${milk?"":"＋"}ミルク（ほかの人）に替える</button>`:""}</p>`).join("")}</div>`:"";
   $("glg").innerHTML=(mode==="e"?`<span class="modetag on">授乳などを入れています</span>`:"")+(slpCfg.grid?`<span>マス左端の線＝<b>${esc(me.n)}が休める時間</b></span><span><i style="background:#dfe3ff;border-right:2px solid #2f3f9e"></i> 休める　<i style="background:#2f3f9e"></i> いちばん長く続けて休める</span>`:"")+`<span><i style="width:16px;background-image:repeating-linear-gradient(135deg,transparent 0 5px,rgba(229,72,111,.35) 5px 7px);border:1px solid var(--line)"></i> 担当が決まっていない</span>`;
@@ -546,20 +556,24 @@ function sleepSum(){
 ${es.length?`<span>この予定の間は${esc(me.n)}も起きている：</span>${es.map(e=>`<label><input type="checkbox" class="slaw" value="${e.id}"${slpCfg.awake.includes(e.id)?" checked":""}>${esc(e.n)}</label>`).join("")}`:""}
 <label><input type="checkbox" id="slf"${slpCfg.free?" checked":""}>だれも担当していない時間も休めるに数える</label></div></details>
 <div class="slk" style="margin:0 0 6px"><span><i style="background:#2f3f9e"></i>いちばん長く続けて休める</span><span><i style="background:#7d8ce6"></i>休める（短い休み）</span><span><i style="background:var(--soft)"></i>担当中・起きている${slpCfg.free?"":"・担当が決まっていない"}</span></div>
-${hintsHtml}
+${warnHtml}${hintsHtml}
 <div class="sd h"><span></span><span class="tk"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>24時</span></span><span class="n">休める合計</span><span class="n">続けて最長</span></div>
 ${rows}
 <div class="sd w" style="font-weight:800"><b>1週間</b><span>1日平均 ${hm(Math.round(wk/7))}</span><span class="n"><strong>${hm(wk)}</strong></span><span class="n"><strong>${hm(best)}</strong></span></div>`;
 }
 $("slp").addEventListener("click",e=>{
+  const g=e.target.closest("[data-go]");
+  if(g){const [di,s]=g.dataset.go.split(",").map(Number);const t=document.querySelector(`#tabs [data-t="${di}"]`);if(t&&matchMedia("(max-width:700px)").matches)t.click();
+    const c=cell(di,s);if(c){const st=document.querySelector(".stk").offsetHeight;window.scrollTo({top:c.getBoundingClientRect().top+scrollY-st-60,behavior:"smooth"});c.classList.add("flash");setTimeout(()=>c.classList.remove("flash"),2500)}return}
   const b=e.target.closest("[data-swap]");if(!b)return;const h=(window._hints||[])[+b.dataset.swap];if(!h)return;
+  if(!b.classList.contains("sure")){b.classList.add("sure");b.dataset.t=b.textContent;b.textContent=`${h.days.length===7?"毎日":h.days.map(d=>DN[d]).join("・")}の${tLabel(h.s)}をミルクにします。よければもう一度押す`;setTimeout(()=>{if(b.isConnected){b.classList.remove("sure");b.textContent=b.dataset.t}},5000);return}
   let milk=list("e").find(x=>x.n==="ミルク");
   if(!milk){const used=list("e").map(x=>x.id),id=[...IDS].find(c=>!used.includes(c));milk={id,n:"ミルク",c:"#d9a21b"};saveList("e",[...list("e"),milk])}
   slpCfg.awake=slpCfg.awake.filter(x=>x!==milk.id);(()=>{try{localStorage.setItem("ikuji-sleep",JSON.stringify(slpCfg))}catch(e){}})();
   const from=h.es[0].id;begin();
   for(const [a,z] of h.blocks)for(let i=a;i<=z;i++){const dk=key(days[Math.floor(i/N)]),s=i%N;
     for(const [id,v] of [[from,"0"],[milk.id,"1"]]){const k=ek(id,dk),o=get(k);if(o[s]!==v){if(!(k in cur))cur[k]=o;put(k,o.slice(0,s)+v+o.slice(s+1))}}}
-  end();refresh();toast(`${h.es[0].n}を「ミルク」に替えました（ミルクの間は休めるとして数えます）`,true);
+  end();refresh();toast(`${tLabel(h.s)}の${h.es[0].n}を「ミルク」にしました。ミルクはその時間の担当の人があげます。続けて休める時間は約${hm(h.gain).replace(/<[^>]+>/g,"")}以上になります`,true);
 });
 function saveSlp(){(()=>{try{localStorage.setItem("ikuji-sleep",JSON.stringify(slpCfg))}catch(e){}})();sleepSum()}
 $("slp").addEventListener("change",e=>{
@@ -600,7 +614,7 @@ function end(){if(cur&&Object.keys(cur).length){undo.push(cur);if(undo.length>10
 let drag=false,pv="0",mouse=false,last=null,editing=false;
 const ro=()=>!editing&&matchMedia("(max-width:700px)").matches;
 function setRo(){document.body.classList.toggle("ro",ro());$("edt").setAttribute("aria-pressed",String(editing));$("edt").textContent=editing?"✓ 書きかえ終わる":"✏️ 書きかえる"}
-$("edt").addEventListener("click",()=>{editing=!editing;setRo();toast(editing?"書きかえできます。人や予定を選んでマスを押してください":"見るだけに戻しました",false)});
+$("edt").addEventListener("click",()=>{editing=!editing;setRo();toast(editing?"人や予定を選んで、マスを押してください":"見るだけに戻しました",false)});
 matchMedia("(max-width:700px)").addEventListener("change",setRo);setRo();
 $("g").addEventListener("pointerdown",e=>{
   const c=e.target.closest(".c");if(!c)return;
